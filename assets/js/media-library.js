@@ -487,7 +487,8 @@
             var currentName = $name.text();
 
             $name.html('<input type="text" class="tpf-mo-rename-input" value="' + this.escapeHtml(currentName) + '">');
-            $link.find('.tpf-mo-rename-input').focus().select();
+            // Kept so a cancelled or failed rename puts back the saved name (CR343)
+            $link.find('.tpf-mo-rename-input').data('original-name', currentName).focus().select();
 
             var self = this;
 
@@ -517,7 +518,8 @@
             var $input = $('.tpf-mo-rename-input');
             if ($input.length) {
                 var $name = $input.closest('.tpf-mo-folder-name');
-                $name.text($input.val());
+                var original = $input.data('original-name');
+                $name.text(typeof original === 'string' ? original : $input.val());
             }
         },
 
