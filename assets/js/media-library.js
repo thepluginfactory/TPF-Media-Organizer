@@ -139,9 +139,11 @@
             var iconClass = isAll ? 'dashicons-portfolio' : 'dashicons-category';
             var $link = $('<a class="tpf-mo-folder-link" href="#">' +
                 '<span class="dashicons ' + iconClass + '"></span>' +
-                '<span class="tpf-mo-folder-name">' + this.escapeHtml(folder.name) + '</span>' +
+                '<span class="tpf-mo-folder-name"></span>' +
                 (this.settings.showFolderCount && folder.count !== null ? '<span class="tpf-mo-folder-count">' + folder.count + '</span>' : '') +
                 '</a>');
+            // Stored term names are entity-encoded ("Logos &amp; Icons"); show them as typed (CR342)
+            $link.find('.tpf-mo-folder-name').text(this.decodeEntities(folder.name));
 
             $item.append($link);
 
@@ -662,6 +664,16 @@
             setTimeout(function() {
                 $toast.removeClass('active');
             }, 3000);
+        },
+
+        /**
+         * Decode HTML entities ("&amp;" -> "&") without creating any markup: a textarea's
+         * content is parsed as plain text, so "<img ...>" stays text (CR342)
+         */
+        decodeEntities: function(text) {
+            var textarea = document.createElement('textarea');
+            textarea.innerHTML = text == null ? '' : String(text);
+            return textarea.value;
         },
 
         /**
