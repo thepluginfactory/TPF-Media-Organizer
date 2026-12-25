@@ -48,6 +48,66 @@ class FolderManager {
         add_action('wp_ajax_tpf_mo_move_folder', array($this, 'ajax_move_folder'));
         add_action('wp_ajax_tpf_mo_get_folders', array($this, 'ajax_get_folders'));
         add_action('wp_ajax_tpf_mo_assign_folder', array($this, 'ajax_assign_folder'));
+
+        // CR739: record who made each folder, and apply the same rule on core's Media > Folders screen.
+        add_action('created_' . Taxonomy::TAXONOMY, array($this, 'record_folder_owner'));
+        add_filter('map_meta_cap', array($this, 'map_folder_caps'), 10, 4);
+    }
+
+    /**
+     * Record the creating user on a new folder
+     *
+     * @param int $term_id Folder term ID
+     */
+    public function record_folder_owner($term_id) {
+        $user_id = get_current_user_id();
+        if ($user_id) {
+            update_term_meta($term_id, Taxonomy::OWNER_META, $user_id);
+        }
+    }
+
+    /**
+     * Gate core's per-folder edit_term / delete_term caps with Taxonomy::can_manage_folder()
+     *
+     * @param array  $caps    Primitive caps core mapped to
+     * @param string $cap     Meta cap being checked
+     * @param int    $user_id User being checked
+     * @param array  $args    Extra args (term ID first)
+     * @return array
+     */
+    public function map_folder_caps($caps, $cap, $user_id, $args) {
+        if (($cap !== 'edit_term' && $cap !== 'delete_term') || empty($args[0])) {
+            return $caps;
+        }
+
+        $term = get_term((int) $args[0]);
+        if (!$term || is_wp_error($term) || $term->taxonomy !== Taxonomy::TAXONOMY) {
+            return $caps;
+        }
+
+        $action = $cap === 'delete_term' ? 'delete' : 'edit';
+        return Taxonomy::can_manage_folder($term->term_id, $action, $user_id) ? $caps : array('do_not_allow');
+    }
+
+    /**
+     * Refuse the request unless the current user may rename, move or delete this folder
+     *
+     * @param int    $folder_id Folder term ID
+     * @param string $action    'edit' or 'delete'
+     * @return bool
+     */
+    private function verify_folder_access($folder_id, $action) {
+        if (Taxonomy::can_manage_folder($folder_id, $action)) {
+            return true;
+        }
+
+        if ($action === 'delete') {
+            $message = __('You can only delete folders you created that hold only media you can edit.', 'tpf-media-organizer');
+        } else {
+            $message = __('You can only rename or move folders you created.', 'tpf-media-organizer');
+        }
+        wp_send_json_error(array('message' => $message));
+        return false;
     }
 
     /**
@@ -122,6 +182,10 @@ class FolderManager {
             return;
         }
 
+        if (!$this->verify_folder_access($folder_id, 'edit')) {
+            return;
+        }
+
         if (empty($name)) {
             wp_send_json_error(array('message' => __('Folder name is required.', 'tpf-media-organizer')));
             return;
@@ -162,6 +226,10 @@ class FolderManager {
             return;
         }
 
+        if (!$this->verify_folder_access($folder_id, 'delete')) {
+            return;
+        }
+
         $result = Taxonomy::delete_folder($folder_id, $reassign);
 
         if (is_wp_error($result)) {
@@ -187,6 +255,10 @@ class FolderManager {
 
         if ($folder_id === 0) {
             wp_send_json_error(array('message' => __('Invalid folder.', 'tpf-media-organizer')));
+            return;
+        }
+
+        if (!$this->verify_folder_access($folder_id, 'edit')) {
             return;
         }
 

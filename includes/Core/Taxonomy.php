@@ -22,6 +22,11 @@ class Taxonomy {
     const TAXONOMY = 'tpf_media_folder';
 
     /**
+     * Term meta key holding the ID of the user who created a folder (CR739)
+     */
+    const OWNER_META = '_tpf_mo_owner';
+
+    /**
      * Single instance
      *
      * @var Taxonomy|null
@@ -305,6 +310,54 @@ class Taxonomy {
     public static function can_file($attachment_id) {
         // CR339: only attachments, and only ones the current user may edit.
         return get_post_type($attachment_id) === 'attachment' && current_user_can('edit_post', $attachment_id);
+    }
+
+    /**
+     * ID of the user who created a folder (0 if unknown, e.g. made before owners were recorded)
+     *
+     * @param int $folder_id Folder term ID
+     * @return int
+     */
+    public static function get_folder_owner($folder_id) {
+        return (int) get_term_meta($folder_id, self::OWNER_META, true);
+    }
+
+    /**
+     * May this user rename, move or delete a folder?
+     *
+     * CR739: manage_categories (Editors, Administrators) may change any folder. A user with only
+     * upload_files may change only folders they created, and may delete one only if they could
+     * file every item in it themselves (CR339), so a delete cannot un-file other users' media.
+     * Folders with no recorded owner need manage_categories.
+     *
+     * @param int      $folder_id Folder term ID
+     * @param string   $action    'edit' (rename, move) or 'delete'
+     * @param int|null $user_id   Defaults to the current user
+     * @return bool
+     */
+    public static function can_manage_folder($folder_id, $action = 'edit', $user_id = null) {
+        $user_id = $user_id === null ? get_current_user_id() : (int) $user_id;
+        if (!$user_id) {
+            return false;
+        }
+
+        if (user_can($user_id, 'manage_categories')) {
+            return true;
+        }
+
+        if (!user_can($user_id, 'upload_files') || self::get_folder_owner($folder_id) !== $user_id) {
+            return false;
+        }
+
+        if ($action === 'delete') {
+            foreach (self::get_folder_attachments((int) $folder_id) as $attachment_id) {
+                if (get_post_type($attachment_id) !== 'attachment' || !user_can($user_id, 'edit_post', $attachment_id)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     /**
