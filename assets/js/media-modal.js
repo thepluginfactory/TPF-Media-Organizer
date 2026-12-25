@@ -18,14 +18,17 @@
     var settings = tpfMediaOrganizerModal.settings || {};
     var strings = tpfMediaOrganizerModal.strings || {};
 
-    // Track current folder selection for AJAX filtering
-    var currentModalFolder = '';
-
-    // Use ajaxPrefilter to inject folder into AJAX requests
+    // Use ajaxPrefilter to inject folder into AJAX requests.
+    // CR740: take the folder from this request's own query args (the queried library's props,
+    // serialised by jQuery as query[tpf_media_folder]=...), not from a module-level "last picked"
+    // value, which went stale and leaked into the sidebar's "All Media" and into new frames.
+    // Core strips unknown keys from query[], so the server still needs it as a top-level param.
     $.ajaxPrefilter(function(options, originalOptions, jqXHR) {
         if (options.data && typeof options.data === 'string' && options.data.indexOf('action=query-attachments') !== -1) {
-            if (currentModalFolder) {
-                options.data += '&tpf_media_folder=' + encodeURIComponent(currentModalFolder);
+            var match = /(?:^|&)query%5Btpf_media_folder%5D=([^&]*)/i.exec(options.data);
+            var folder = match ? decodeURIComponent(match[1].replace(/\+/g, ' ')) : '';
+            if (folder) {
+                options.data += '&tpf_media_folder=' + encodeURIComponent(folder);
             }
         }
     });
@@ -158,8 +161,7 @@
             var filter = this.filters[key];
 
             if (filter) {
-                // Update the tracked folder for AJAX filtering
-                currentModalFolder = filter.props.tpf_media_folder || '';
+                // The prefilter reads the folder from these props on each request (CR740).
                 this.model.set(filter.props);
             }
         }
