@@ -54,6 +54,8 @@ const wp = {
 const ctx = {
   jQuery: $,
   wp,
+  // CR743's decodeEntities() uses a textarea; these plain names need no decoding.
+  document: { createElement: () => ({ set innerHTML(v) { this.value = v; } }) },
   tpfMediaOrganizerModal: {
     folders: [{ id: 5, name: 'Logos', depth: 0, count: 2 }, { id: 9, name: 'Team', depth: 0, count: 1 }],
     settings: { showUncategorized: true },

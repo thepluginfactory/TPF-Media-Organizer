@@ -102,7 +102,8 @@
                 }
 
                 self.filters['folder_' + folder.id] = {
-                    text: indent + folder.name + (folder.count ? ' (' + folder.count + ')' : ''),
+                    // CR743: stored names are entity-encoded ('R&amp;D'); .text() must get 'R&D'.
+                    text: indent + decodeEntities(folder.name) + (folder.count ? ' (' + folder.count + ')' : ''),
                     props: {
                         tpf_media_folder: folder.id.toString()
                     },
@@ -215,7 +216,7 @@
                         $tags.append(
                             '<span class="tpf-mo-folder-tag">' +
                             '<span class="dashicons dashicons-category"></span>' +
-                            escapeHtml(folder.name) +
+                            escapeHtml(decodeEntities(folder.name)) + // CR743: decode, then escape once
                             '</span>'
                         );
                     });
@@ -230,6 +231,16 @@
             return this;
         }
     });
+
+    /**
+     * Decode HTML entities ("&amp;" -> "&") without creating any markup: a textarea's
+     * content is parsed as plain text, so "<img ...>" stays text (CR743, as CR342 in media-library.js)
+     */
+    function decodeEntities(text) {
+        var textarea = document.createElement('textarea');
+        textarea.innerHTML = text == null ? '' : String(text);
+        return textarea.value;
+    }
 
     /**
      * Escape HTML helper
