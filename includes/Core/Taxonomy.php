@@ -368,6 +368,12 @@ class Taxonomy {
      * @return bool
      */
     public static function assign_to_folder($attachment_id, $folder_id) {
+        // CR742: core skips an unknown term ID but still strips the item's other terms, so a
+        // deleted folder (stale sidebar) must be refused before anything changes.
+        if ($folder_id !== 0 && !self::get_folder($folder_id)) {
+            return false;
+        }
+
         // Get current folder assignments before changing
         $old_terms = wp_get_object_terms($attachment_id, self::TAXONOMY, array('fields' => 'ids'));
 

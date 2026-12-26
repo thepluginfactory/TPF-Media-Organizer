@@ -37,7 +37,12 @@ function wp_get_object_terms($id) { return $GLOBALS['terms'][$id] ?? array(); }
 function wp_set_object_terms($id, $terms) { $GLOBALS['terms'][$id] = array_values($terms); return $terms; }
 function wp_update_term_count_now() {}
 function clean_term_cache() {}
-function get_term() { return null; }
+function get_term($id = 0) {
+    // Folders 3 and 7 exist (CR742: filing checks the target folder exists).
+    if (!in_array((int) $id, array(3, 7), true)) return null;
+    $t = new stdClass(); $t->term_id = (int) $id; $t->name = 'F' . $id; $t->parent = 0;
+    return $t;
+}
 function add_query_arg($a, $url) { return $url . '?' . http_build_query($a); }
 function wp_send_json_success($d = null) { $GLOBALS['json'] = array('success' => true, 'data' => $d); }
 function wp_send_json_error($d = null) { $GLOBALS['json'] = array('success' => false, 'data' => $d); }

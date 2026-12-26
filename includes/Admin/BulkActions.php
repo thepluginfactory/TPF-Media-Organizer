@@ -120,6 +120,7 @@ class BulkActions {
             // Move to specific folder
             $folder_id = absint(str_replace('tpf_mo_move_', '', $action));
 
+            // CR742: assign_to_folder() refuses a deleted folder, so nothing is un-filed.
             if ($folder_id > 0) {
                 foreach ($post_ids as $post_id) {
                     if (Taxonomy::assign_to_folder($post_id, $folder_id)) {
@@ -147,6 +148,13 @@ class BulkActions {
         $processed = absint($_GET['tpf_mo_processed']);
 
         if ($processed === 0) {
+            // CR742: say so when the chosen folder had been deleted, instead of staying silent.
+            if (strpos($action, 'tpf_mo_move_') === 0 && !Taxonomy::get_folder(absint(str_replace('tpf_mo_move_', '', $action)))) {
+                printf(
+                    '<div class="notice notice-error is-dismissible"><p>%s</p></div>',
+                    esc_html__('That folder no longer exists, so nothing was moved.', 'tpf-media-organizer')
+                );
+            }
             return;
         }
 
@@ -202,6 +210,12 @@ class BulkActions {
 
         if (empty($attachment_ids)) {
             wp_send_json_error(array('message' => __('No media items selected.', 'tpf-media-organizer')));
+            return;
+        }
+
+        // CR742: a folder deleted in another tab must not un-file the items and report success.
+        if ($folder_id > 0 && !Taxonomy::get_folder($folder_id)) {
+            wp_send_json_error(array('message' => __('That folder no longer exists. Reload the page and try again.', 'tpf-media-organizer')));
             return;
         }
 

@@ -320,6 +320,12 @@ class FolderManager {
             return;
         }
 
+        // CR742: a folder deleted in another tab must not un-file the items and report success.
+        if ($folder_id > 0 && !Taxonomy::get_folder($folder_id)) {
+            wp_send_json_error(array('message' => __('That folder no longer exists. Reload the page and try again.', 'tpf-media-organizer')));
+            return;
+        }
+
         $success_count = 0;
         $attachment_ids = array_filter($attachment_ids, array(Taxonomy::class, 'can_file'));
         foreach ($attachment_ids as $attachment_id) {
