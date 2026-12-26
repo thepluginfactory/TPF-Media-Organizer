@@ -299,9 +299,11 @@
                 if (!$(this).data('ui-draggable')) {
                     $(this).draggable({
                         helper: function() {
-                            var $selected = $('.attachments .attachment.selected');
-                            if ($selected.length === 0) {
-                                $selected = $(this);
+                            // CR741: drag the selection only when the dragged item is part of it;
+                            // an unselected item is filed on its own.
+                            var $selected = $(this);
+                            if ($selected.hasClass('selected')) {
+                                $selected = $('.attachments .attachment.selected');
                             }
 
                             var count = $selected.length;
